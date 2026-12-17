@@ -45,7 +45,7 @@ endif()
 
 find_package(Threads REQUIRED)
 
-add_library(netdesign src/instance.cpp src/second_stage.cpp)
+add_library(netdesign src/instance.cpp src/second_stage.cpp src/extensive.cpp src/benders.cpp)
 target_include_directories(netdesign PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_link_libraries(netdesign PUBLIC highs::highs Threads::Threads PRIVATE nd_options)
 

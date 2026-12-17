@@ -1,4 +1,4 @@
-add_executable(nd_tests test_instance.cpp test_second_stage.cpp)
+add_executable(nd_tests test_instance.cpp test_second_stage.cpp test_extensive.cpp test_benders.cpp)
 target_link_libraries(nd_tests PRIVATE netdesign nd_options GTest::gtest_main)
 target_compile_definitions(nd_tests PRIVATE ND_DATA_DIR="${PROJECT_SOURCE_DIR}/data")
 include(GoogleTest)
