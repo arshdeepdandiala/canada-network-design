@@ -16,12 +16,12 @@ decomposition beats handing the whole model to a MILP solver**, and why.
 
 | Item | Source / rule |
 |---|---|
-| Demand zones $J$ | Every Canadian city with at least 15,000 people in GeoNames (`geonamescache` 2.0.0, MIT; GeoNames data CC BY 4.0): 330 cities, 28.4M people, with latitude and longitude |
+| Demand zones $J$ | Every Canadian city with at least 15,000 people in GeoNames (`geonamescache` 2.0.0, MIT; GeoNames data CC BY 4.0): 329 cities, 28.4M people, with latitude and longitude |
 | Candidate DCs $I$ | 24 logistics hubs across all ten provinces (Surrey to St. John's), coordinates from the same source |
 | Base demand $\bar d_j$ | 0.12 pallets per person per year (a generic packaged-goods rate) |
 | Distance | Great-circle distance × 1.25 road circuity factor |
 | Transport $c_{ij}$ | $0.12 per pallet-km outbound + $6 handling per pallet at the DC |
-| Fixed cost $f_i$ | $2.5M per year × a regional cost index (1.3 Greater Toronto and Vancouver, 1.0 most cities, 0.85 smaller markets) |
+| Fixed cost $f_i$ | $7.5M per year (lease, equipment, fixed labour) × a regional cost index (1.3 Greater Toronto and Vancouver, 1.0 most cities, 0.85 smaller markets) |
 | Capacity $u_i$ | 600,000 pallets per year per DC |
 | Unmet demand $\pi$ | $800 per pallet: spot third-party capacity, above any DC-to-city cost, so it is used only when capacity runs out |
 | Scenarios $S$ | Year-5 demand $d_{js} = \bar d_j \cdot G_s \cdot R_{p(j),s} \cdot \varepsilon_{js}$: national growth $\ln G \sim N(\ln 1.10, 0.05)$, provincial shock $\ln R \sim N(0, 0.08)$, city noise $\ln \varepsilon \sim N(0, 0.05)$, equal probabilities |
@@ -99,8 +99,10 @@ continuous $\theta_s$:
 
 ### Baselines
 
-- **Today's network**: one hub per region (Surrey, Calgary, Mississauga, Montréal, Halifax), the second stage
-  solved exactly. This is the "current practice" the result is measured against.
+- **Today's network**: the best network for today's demand, built five years ago and kept as it is. This is the
+  "current practice" the result is measured against: the company re-signs its leases without re-planning.
+  (A rule-of-thumb "one hub per region" network was the first idea, but five hubs of 600,000 pallets cannot carry
+  3.4M pallets a year, so it would be a straw man.)
 - **Mean-value design**: the best network for average demand, then evaluated on every scenario. The difference to
   the stochastic design is the value of the stochastic solution (VSS).
 - Out-of-sample check: every design is scored on 1,000 fresh scenarios.
