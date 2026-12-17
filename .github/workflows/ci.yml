@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build-test:
+    name: ${{ matrix.compiler }} / sanitizers
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler: [g++, clang++]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Ninja
+        run: sudo apt-get update && sudo apt-get install -y ninja-build
+      - name: Configure
+        run: cmake --preset ci -DCMAKE_CXX_COMPILER=${{ matrix.compiler }}
+      - name: Build
+        run: cmake --build --preset ci
+      - name: Test
+        run: ctest --preset ci
+      - name: CLI smoke test
+        run: build/ci/netdesign evaluate data/canada --open Surrey,Calgary,Winnipeg,Mississauga,Montréal,Halifax --scenarios 5 --threads 2
+
+  instance:
+    name: instance is reproducible
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Rebuild the instances and compare with the committed files
+        run: |
+          pip install -r scripts/requirements.txt ruff
+          ruff check scripts
+          python scripts/make_instance.py --out /tmp/canada
+          python scripts/make_instance.py --out /tmp/small --min-pop 150000 --scenarios 6 --oos 0 --seed 11 \
+            --sites Surrey,Calgary,Winnipeg,Mississauga,Ottawa,Montréal,Québec,Halifax
+          diff -r /tmp/canada data/canada && diff -r /tmp/small data/small
+
+  format:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: clang-format
+        run: clang-format --dry-run --Werror include/netdesign/*.hpp src/*.cpp apps/*.cpp tests/*.cpp
