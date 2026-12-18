@@ -20,6 +20,7 @@ std::size_t idx(int i) {
 }
 
 constexpr double kCutTolerance = 1e-6;  // relative violation below which a cut is not added
+constexpr double kScale = 1e-6;         // the master works in millions of dollars, for better-conditioned cuts
 
 }  // namespace
 
@@ -42,7 +43,7 @@ SolveResult solve_benders(const Instance& inst, const BendersOptions& opt, std::
         lp.num_col_ = n_i + n_theta;
         lp.num_row_ = 0;
         lp.sense_ = ObjSense::kMinimize;
-        for (int i = 0; i < n_i; ++i) lp.col_cost_.push_back(inst.sites[idx(i)].fixed_cost);
+        for (int i = 0; i < n_i; ++i) lp.col_cost_.push_back(kScale * inst.sites[idx(i)].fixed_cost);
         for (int t = 0; t < n_theta; ++t) lp.col_cost_.push_back(opt.multi_cut ? inst.probability[idx(t)] : 1.0);
         lp.col_lower_.assign(idx(lp.num_col_), 0.0);
         lp.col_upper_.assign(idx(n_i), 1.0);
@@ -86,9 +87,9 @@ SolveResult solve_benders(const Instance& inst, const BendersOptions& opt, std::
                 for (int i = 0; i < n_i; ++i) best.design[idx(i)] = y[idx(i)] > 0.5 ? 1 : 0;
                 best_theta.clear();
                 if (opt.multi_cut) {
-                    for (const auto& r : results) best_theta.push_back(r.cost);
+                    for (const auto& r : results) best_theta.push_back(kScale * r.cost);
                 } else {
-                    best_theta.push_back(aggregate(inst, results).cost);
+                    best_theta.push_back(kScale * aggregate(inst, results).cost);
                 }
             }
         }
@@ -103,20 +104,21 @@ SolveResult solve_benders(const Instance& inst, const BendersOptions& opt, std::
         std::vector<double> value(idx(n_i) + 1);
         for (int t = 0; t < n_theta; ++t) {
             const ScenarioResult& c = cuts[idx(t)];
-            if (theta[idx(t)] >= c.cost - kCutTolerance * std::max(1.0, c.cost)) continue;  // not violated
+            const double cost = kScale * c.cost;
+            if (theta[idx(t)] >= cost - kCutTolerance * std::max(1.0, cost)) continue;  // not violated
             // theta_t - sum_i coef_i y_i >= constant
             HighsInt nz = 0;
             for (int i = 0; i < n_i; ++i) {
                 if (c.coef[idx(i)] != 0.0) {
                     index[idx(nz)] = i;
-                    value[idx(nz)] = -c.coef[idx(i)];
+                    value[idx(nz)] = -kScale * c.coef[idx(i)];
                     ++nz;
                 }
             }
             index[idx(nz)] = n_i + t;
             value[idx(nz)] = 1.0;
             ++nz;
-            master.addRow(c.constant, kHighsInf, nz, index.data(), value.data());
+            master.addRow(kScale * c.constant, kHighsInf, nz, index.data(), value.data());
             ++added;
         }
         return added;
@@ -134,15 +136,19 @@ SolveResult solve_benders(const Instance& inst, const BendersOptions& opt, std::
         }
         master.setOptionValue("time_limit", std::max(1.0, opt.time_limit - elapsed()));
         master.run();
+        if (master.getModelStatus() != HighsModelStatus::kOptimal) {  // retry once from scratch
+            master.clearSolver();
+            master.run();
+        }
         const HighsModelStatus status = master.getModelStatus();
         if (status != HighsModelStatus::kOptimal) {
             best.status = "Master " + master.modelStatusToString(status);
             break;
         }
         const auto& col = master.getSolution().col_value;
-        const double master_value = master.getInfo().objective_function_value;
+        const double master_value = master.getInfo().objective_function_value / kScale;
         // A MIP master solved to a 1e-9 gap gives a valid bound; take HiGHS's dual bound to be safe.
-        const double bound = integer_phase ? master.getInfo().mip_dual_bound : master_value;
+        const double bound = integer_phase ? master.getInfo().mip_dual_bound / kScale : master_value;
         lower = std::max(lower, bound);
         const std::vector<double> y(col.begin(), col.begin() + n_i);
         const std::vector<double> theta(col.begin() + n_i, col.end());

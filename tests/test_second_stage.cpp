@@ -90,6 +90,15 @@ TEST(SecondStage, CutsAreValidLowerBoundsEverywhere) {
     }
 }
 
+// Master solvers return y a hair outside [0, 1]; that must not make the LP infeasible.
+TEST(SecondStage, ToleratesDesignsJustOutsideTheUnitBox) {
+    const Instance inst = load_instance(kSmall);
+    SecondStage sub(inst);
+    const std::vector<double> clean{1, 0, 0, 1, 0, 1, 0, 0};
+    const std::vector<double> noisy{1 + 1e-12, -1e-12, -1e-11, 1, 0, 1 + 1e-10, -1e-12, 0};
+    EXPECT_NEAR(sub.solve(noisy, 0).cost, sub.solve(clean, 0).cost, 1e-6);
+}
+
 TEST(SecondStage, ThreadsGiveTheSameCosts) {
     const Instance inst = load_instance(kSmall);
     const std::vector<double> y{1, 1, 0, 1, 0, 1, 1, 0};

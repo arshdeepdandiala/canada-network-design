@@ -51,6 +51,10 @@ struct Instance {
     [[nodiscard]] Instance today() const;
     /// The same network with a new scenario set from a scenarios CSV (e.g. the out-of-sample file).
     [[nodiscard]] Instance with_scenarios(const std::filesystem::path& scenarios_csv, int max_scenarios = 0) const;
+    /// Costs and demand scaled for sensitivity analysis: f_i by `fixed`, c_ij by `transport`, d_js by `demand`.
+    [[nodiscard]] Instance scaled(double fixed, double transport, double demand) const;
+    /// The same instance without the named candidate sites (they cannot be opened).
+    [[nodiscard]] Instance without_sites(const std::vector<std::string>& names) const;
     /// Index of the site with this name. Throws std::invalid_argument if there is none.
     [[nodiscard]] int site_index(const std::string& name) const;
 };

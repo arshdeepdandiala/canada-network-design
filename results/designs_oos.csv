@@ -1,0 +1,4 @@
+design_name,scenarios,dcs,fixed,transport,total,p95_total,third_party,design
+today's network,1000,8,66000000.00,101723479.50,167723479.50,219968547.40,0.0,"Surrey, Edmonton, Winnipeg, Mississauga, Kitchener, Ottawa, Montréal, Halifax"
+mean-value design,1000,10,81375000.00,70549101.63,151924101.63,161199597.70,0.0,"Surrey, Edmonton, Winnipeg, Mississauga, Barrie, Kitchener, Ottawa, Montréal, Québec, Halifax"
+stochastic design (1000 scenarios),1000,10,81375000.00,70549101.63,151924101.63,161199597.70,0.0,"Surrey, Edmonton, Winnipeg, Mississauga, Barrie, Kitchener, Ottawa, Montréal, Québec, Halifax"
