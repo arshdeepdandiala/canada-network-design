@@ -1,5 +1,7 @@
 # Plan: Canadian distribution network design (v1)
 
+Status: delivered in v1.0.0 (Dec 18 2026). Results are in the README and `results/`.
+
 ## 1. Business problem
 
 A national distributor of packaged goods serves stores in every Canadian city of 15,000 people or more from a few
