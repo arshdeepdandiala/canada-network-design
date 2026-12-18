@@ -1,5 +1,6 @@
 #include "netdesign/instance.hpp"
 
+#include <algorithm>
 #include <fstream>
 #include <numeric>
 #include <sstream>
@@ -125,6 +126,32 @@ Instance Instance::today() const {
 Instance Instance::with_scenarios(const std::filesystem::path& scenarios_csv, int max_scenarios) const {
     Instance out = *this;
     read_scenarios(out, scenarios_csv, max_scenarios);
+    return out;
+}
+
+Instance Instance::scaled(double fixed, double transport, double demand_factor) const {
+    Instance out = *this;
+    for (auto& site : out.sites) site.fixed_cost *= fixed;
+    for (double& c : out.cost) c *= transport;
+    for (auto& scenario : out.demand) {
+        for (double& d : scenario) d *= demand_factor;
+    }
+    return out;
+}
+
+Instance Instance::without_sites(const std::vector<std::string>& names) const {
+    Instance out = *this;
+    out.sites.clear();
+    out.cost.clear();
+    for (int i = 0; i < num_sites(); ++i) {
+        const Site& site = sites[idx(i)];
+        if (std::find(names.begin(), names.end(), site.name) != names.end()) continue;
+        out.sites.push_back(site);
+        const auto row = cost.begin() + static_cast<std::ptrdiff_t>(idx(i) * cities.size());
+        out.cost.insert(out.cost.end(), row, row + static_cast<std::ptrdiff_t>(cities.size()));
+    }
+    if (out.sites.size() + names.size() != sites.size())
+        throw std::invalid_argument("without_sites: unknown site name");
     return out;
 }
 

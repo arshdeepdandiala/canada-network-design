@@ -1,0 +1,8 @@
+case,dcs,objective,today_network,mean_value_design,seconds,design
+base,10,151785107.86,167228626.39,151785107.86,19.963,"Surrey, Edmonton, Winnipeg, Mississauga, Barrie, Kitchener, Ottawa, Montréal, Québec, Halifax"
+fixed cost x0.5,12,107627687.97,134228626.39,107627687.97,7.678,"Surrey, Calgary, Edmonton, Saskatoon, Winnipeg, Mississauga, Barrie, Kitchener, Ottawa, Montréal, Québec, Halifax"
+fixed cost x2,8,224453943.01,233228626.39,225860320.82,98.572,"Surrey, Edmonton, Winnipeg, Mississauga, Barrie, Kitchener, Montréal, Québec"
+transport x0.5,8,112226971.50,116614313.19,112930160.41,131.459,"Surrey, Edmonton, Winnipeg, Mississauga, Barrie, Kitchener, Montréal, Québec"
+transport x2,12,215255375.95,268457252.77,215255375.95,191.129,"Surrey, Calgary, Edmonton, Saskatoon, Winnipeg, Mississauga, Barrie, Kitchener, Ottawa, Montréal, Québec, Halifax"
+demand +20%,11,171300946.57,272214957.77,171300946.57,6.996,"Surrey, Calgary, Edmonton, Winnipeg, Mississauga, Barrie, Kitchener, Ottawa, Montréal, Québec, Halifax"
+Mississauga unavailable,10,155943196.86,269933222.06,155943196.86,8.926,"Surrey, Edmonton, Winnipeg, Barrie, Kitchener, London, Ottawa, Montréal, Québec, Halifax"

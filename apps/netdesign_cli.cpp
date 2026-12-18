@@ -6,6 +6,7 @@
 //
 // Exit codes: 0 success, 2 usage or input error.
 
+#include <algorithm>
 #include <cstdio>
 #include <exception>
 #include <fstream>
@@ -33,6 +34,11 @@ void print_usage() {
                  "  --scenarios  use only the first N scenarios (default: all)\n"
                  "  --oos        score on scenarios_oos.csv (out of sample) instead of scenarios.csv\n"
                  "  --threads    worker threads for the scenario LPs (default 1)\n"
+                 "  --csv        print one line: scenarios,dcs,fixed,transport,total,p95_total,third_party,design\n"
+                 "\n"
+                 "  Sensitivity flags for evaluate and solve: --fixed-scale F, --transport-scale T, --demand-scale D,\n"
+                 "  --close A,B (these candidate sites cannot be opened)\n"
+                 "\n"
                  "  netdesign solve <instance-dir> [--method milp|benders|brute] [--demand scenarios|mean|today]\n"
                  "            [--scenarios N] [--weak] [--single-cut] [--no-lp-phase] [--time S] [--gap G]\n"
                  "            [--threads K] [--history file.csv] [--verbose] [--csv]\n"
@@ -57,6 +63,35 @@ std::vector<std::string> split_names(std::string_view list) {
     }
     return out;
 }
+
+/// Sensitivity flags shared by evaluate and solve. Returns true if args[i] was one (and advances i).
+struct Transform {
+    double fixed = 1.0;
+    double transport = 1.0;
+    double demand = 1.0;
+    std::vector<std::string> closed;
+
+    bool parse(std::span<const std::string_view> args, std::size_t& i) {
+        const std::string_view a = args[i];
+        if (i + 1 >= args.size()) return false;
+        if (a == "--fixed-scale") {
+            fixed = std::stod(std::string(args[++i]));
+        } else if (a == "--transport-scale") {
+            transport = std::stod(std::string(args[++i]));
+        } else if (a == "--demand-scale") {
+            demand = std::stod(std::string(args[++i]));
+        } else if (a == "--close") {
+            closed = split_names(args[++i]);
+        } else {
+            return false;
+        }
+        return true;
+    }
+    [[nodiscard]] netdesign::Instance apply(const netdesign::Instance& inst) const {
+        netdesign::Instance out = inst.scaled(fixed, transport, demand);
+        return closed.empty() ? out : out.without_sites(closed);
+    }
+};
 
 int cmd_info(std::span<const std::string_view> args) {
     if (args.size() != 1) {
@@ -90,9 +125,12 @@ int cmd_evaluate(std::span<const std::string_view> args) {
     int scenarios = 0;
     int threads = 1;
     bool oos = false;
+    bool csv = false;
+    Transform transform;
     for (std::size_t i = 0; i < args.size(); ++i) {
         const std::string_view a = args[i];
         const bool has_value = i + 1 < args.size();
+        if (transform.parse(args, i)) continue;
         if (a == "--open" && has_value) {
             open = args[++i];
         } else if (a == "--scenarios" && has_value) {
@@ -101,6 +139,8 @@ int cmd_evaluate(std::span<const std::string_view> args) {
             threads = std::stoi(std::string(args[++i]));
         } else if (a == "--oos") {
             oos = true;
+        } else if (a == "--csv") {
+            csv = true;
         } else if (dir.empty() && !a.starts_with("--")) {
             dir = a;
         } else {
@@ -114,8 +154,20 @@ int cmd_evaluate(std::span<const std::string_view> args) {
     }
     netdesign::Instance inst = netdesign::load_instance(dir, oos ? 1 : scenarios);
     if (oos) inst = inst.with_scenarios(std::string(dir) + "/scenarios_oos.csv", scenarios);
+    inst = transform.apply(inst);
     const netdesign::Design y = netdesign::design_from_names(inst, split_names(open));
     const netdesign::Evaluation e = netdesign::evaluate(inst, y, threads);
+    if (csv) {
+        std::vector<double> sorted = e.scenario_cost;
+        std::sort(sorted.begin(), sorted.end());
+        const double p95 =
+            sorted[std::min(sorted.size() - 1, static_cast<std::size_t>(0.95 * static_cast<double>(sorted.size())))];
+        int open_count = 0;
+        for (char v : y) open_count += v;
+        std::printf("%d,%d,%.2f,%.2f,%.2f,%.2f,%.1f,\"%s\"\n", inst.num_scenarios(), open_count, e.fixed_cost,
+                    e.expected_second, e.total(), p95, e.expected_unmet, netdesign::design_to_string(inst, y).c_str());
+        return 0;
+    }
 
     std::printf("design          %s\n", netdesign::design_to_string(inst, y).c_str());
     std::printf("scenarios       %d%s\n", inst.num_scenarios(), oos ? " (out of sample)" : "");
@@ -143,9 +195,11 @@ int cmd_solve(std::span<const std::string_view> args) {
     netdesign::MilpOptions milp;
     netdesign::BendersOptions benders;
     std::string history_path;
+    Transform transform;
     for (std::size_t i = 0; i < args.size(); ++i) {
         const std::string_view a = args[i];
         const bool has_value = i + 1 < args.size();
+        if (transform.parse(args, i)) continue;
         if (a == "--method" && has_value) {
             method = args[++i];
         } else if (a == "--demand" && has_value) {
@@ -186,6 +240,7 @@ int cmd_solve(std::span<const std::string_view> args) {
     netdesign::Instance inst = netdesign::load_instance(dir, scenarios);
     if (demand == "mean") inst = inst.mean_value();
     if (demand == "today") inst = inst.today();
+    inst = transform.apply(inst);
 
     milp.threads = threads;
     benders.threads = threads;

@@ -83,21 +83,32 @@ ScenarioResult SecondStage::solve(std::span<const double> y, int s) {
     const int n_j = inst.num_cities();
     const auto& d = inst.demand[idx(s)];
 
+    // Solvers return y a hair outside [0, 1]; a negative bound would make the LP infeasible.
+    std::vector<double> open(idx(n_i));
+    for (int i = 0; i < n_i; ++i) open[idx(i)] = std::clamp(y[idx(i)], 0.0, 1.0);
     std::vector<double> lower(x_cols_.size(), 0.0);
     std::vector<double> upper(x_cols_.size());
     for (int i = 0; i < n_i; ++i) {
-        for (int j = 0; j < n_j; ++j) upper[idx(i * n_j + j)] = d[idx(j)] * y[idx(i)];
+        for (int j = 0; j < n_j; ++j) upper[idx(i * n_j + j)] = d[idx(j)] * open[idx(i)];
     }
     highs_->changeColsBounds(static_cast<HighsInt>(x_cols_.size()), x_cols_.data(), lower.data(), upper.data());
     highs_->changeRowsBounds(static_cast<HighsInt>(demand_rows_.size()), demand_rows_.data(), d.data(), d.data());
     std::vector<double> cap_lower(idx(n_i), -kHighsInf);
     std::vector<double> cap_upper(idx(n_i));
-    for (int i = 0; i < n_i; ++i) cap_upper[idx(i)] = inst.sites[idx(i)].capacity * y[idx(i)];
+    for (int i = 0; i < n_i; ++i) cap_upper[idx(i)] = inst.sites[idx(i)].capacity * open[idx(i)];
     highs_->changeRowsBounds(static_cast<HighsInt>(capacity_rows_.size()), capacity_rows_.data(), cap_lower.data(),
                              cap_upper.data());
 
-    if (highs_->run() != HighsStatus::kOk || highs_->getModelStatus() != HighsModelStatus::kOptimal) {
-        throw std::runtime_error("second-stage LP not solved to optimality");
+    auto solved = [&] {
+        return highs_->run() != HighsStatus::kError && highs_->getModelStatus() == HighsModelStatus::kOptimal;
+    };
+    if (!solved()) {
+        // A warm start can occasionally stall on these degenerate LPs: retry once from scratch.
+        highs_->clearSolver();
+        if (!solved()) {
+            throw std::runtime_error("second-stage LP not solved to optimality: " +
+                                     highs_->modelStatusToString(highs_->getModelStatus()));
+        }
     }
     const HighsSolution& sol = highs_->getSolution();
 
